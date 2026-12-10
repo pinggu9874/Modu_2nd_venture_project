@@ -1,0 +1,50 @@
+// Actual Vue components against synthetic API snapshots; never opens a production session.
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import {fileURLToPath} from 'node:url'
+import {createRequire} from 'node:module'
+import {createServer} from 'vite'
+const require=createRequire(import.meta.url),{chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright')
+const web=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),output=process.argv[2]&&path.resolve(process.argv[2])
+if(output&&fs.existsSync(output))throw Error('Refusing to overwrite prior evidence')
+const report={version:'v039',type:'synthetic-real-vue-components',started_at:new Date().toISOString(),checks:[],success:false}
+const server=await createServer({root:web,cacheDir:path.resolve(web,'.test-cache','vite-'+path.basename(output||'workflow-components.mjs')),server:{host:'127.0.0.1',port:0,strictPort:false},logLevel:'error'});await server.listen()
+const base=server.resolvedUrls.local[0],browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL || undefined,headless:true})
+const event='11111111-1111-4111-8111-111111111111',round='22222222-2222-4222-8222-222222222222',target='33333333-3333-4333-8333-333333333333'
+const time=new Date().toISOString()
+function snapshot(disposition='expected',role='teacher'){return {role,event_id:event,revision:4,ended_at:null,activity_started_at:null,closure:{blockers:['round_open']},round:{id:round,number:1,status:'open',place:'synthetic',instruction:'synthetic',review_required:false,completion_snapshot:null,can_complete:false,counts:{confirmed:0,required:1,absent:0,departed:0,late:0,removed:0},targets:[{id:target,member_id:21,display_name:'합성 학생',disposition,confirmed_at:time,acknowledged_at:null,help_open:false,attendance_review_required:true}]},roster_mismatch:{invalid_targets:[{target_id:target,display_name:'합성 학생',code:'participation_recheck_required'}],not_in_round:[]},roster_changes:{results:[],truncated:false},eligible_members:[{id:21,display_name:'합성 학생',attendance_review_required:true}]}}
+let context,page,state,requests,status
+async function fresh(component,{disposition='expected',role='teacher',httpStatus=403,completed=false,missing=false}={}){
+ await context?.close();context=await browser.newContext();page=await context.newPage();state=snapshot(disposition,role);requests=[];status=httpStatus
+ if(completed){state.round.status='completed';state.round.targets[0].attendance_review_required=false;state.round.counts.confirmed=1;state.roster_mismatch.invalid_targets=[];state.closure.blockers=[]}
+ if(missing)state.roster_mismatch.not_in_round=[{member_id:22,display_name:'신규 승인 합성 학생'}]
+ await page.route('**/api/**',async route=>{const req=route.request(),p=new URL(req.url()).pathname;let d
+  if(req.method()==='POST'){requests.push({url:p,body:req.postData()});return route.fulfill({status,contentType:'application/json',body:JSON.stringify({code:'synthetic_rejection'})})}
+  if(p==='/api/gather/events/'||p==='/api/enrollment/events/')d={results:[{id:event,name:'합성 행사',role}],truncated:false}
+  else if(p===`/api/gather/events/${event}/`)d=state
+  else if(p.endsWith('/invitations/'))d={results:[],event_revision:4,event_ended_at:null,truncated:false,server_time:time}
+  else if(p==='/api/enrollment/mine/')d={results:[],server_time:time}
+  else d={results:[],truncated:false}
+  await route.fulfill({contentType:'application/json',body:JSON.stringify(d)})
+ })
+ await page.goto(base+'tests/workflow-harness.html?component='+component);await page.waitForFunction(()=>window.ready)
+ if(component==='roster')await page.evaluate(s=>window.appProps.state=s,state)
+}
+async function retained(){const rows=await page.evaluate(()=>ob.list(17));assert.equal(rows.length,1);assert.equal(rows[0].body,requests[0].body);return rows[0]}
+async function check(name,fn){await fn();report.checks.push({name,pass:true});console.log('PASS '+name)}
+try{
+ await check('gather module displays current v0.39 label',async()=>{await fresh('gather');const label=page.getByText('현장 집합',{exact:true});await label.waitFor();assert.equal(await label.getAttribute('data-version'),'0.39')})
+ await check('teacher reapproval uses direct confirm despite historical confirmed_at',async()=>{await fresh('gather');const li=page.locator('.gather-roster li').first();await li.getByRole('button',{name:'직접 확인',exact:true}).waitFor();assert.equal(await li.getByRole('button',{name:'확인 취소',exact:true}).count(),0);assert.ok((await li.innerText()).includes('재참가 · 현재 상태 재확인 필요'));await li.getByRole('button',{name:'직접 확인',exact:true}).click();await page.getByRole('alert').filter({hasText:'요청은 보존됩니다'}).waitFor();assert.equal(JSON.parse(requests[0].body).action,'confirm');await retained();assert.equal(await page.getByRole('button',{name:'같은 요청 재확인',exact:true}).count(),1)})
+ await check('gather repeated 409 retains identical request ID and body',async()=>{await fresh('gather',{httpStatus:409});await page.locator('.gather-roster li').first().getByRole('button',{name:'직접 확인',exact:true}).click();await page.getByRole('alert').filter({hasText:'요청은 보존됩니다'}).waitFor();await page.getByRole('button',{name:'같은 요청 재확인',exact:true}).click();await page.waitForFunction(()=>document.querySelector('.connection-banner[role=alert]')?.textContent.includes('요청은 보존됩니다'));assert.equal(requests.length,2);assert.equal(requests[1].body,requests[0].body);await retained()})
+ await check('student reapproval shows recheck rather than old direct confirmation',async()=>{await fresh('gather',{role:'student'});await page.getByText('교사 직접 확인: 재참가 · 다시 확인 대기',{exact:true}).waitFor();assert.equal(await page.getByText('교사 직접 확인: 확인됨',{exact:true}).count(),0)})
+ await check('completed round missing newly approved member blocks activity start without staging',async()=>{await fresh('gather',{completed:true,missing:true});await page.getByRole('checkbox',{name:'기기와 현장 운영 준비를 직접 확인했어요',exact:true}).check();const start=page.getByRole('button',{name:'체험학습 시작',exact:true});assert.equal(await start.isDisabled(),true);assert.ok((await page.locator('[data-testid=missing-roster-guidance]').innerText()).includes('새 회차 집합을 만들어'));assert.equal(await page.getByRole('button',{name:'새 회차 안내 보내기',exact:true}).isEnabled(),true);assert.equal(requests.length,0);assert.deepEqual(await page.evaluate(()=>ob.list(17)),[])})
+ await check('completed round with no missing member permits prepared activity start',async()=>{await fresh('gather',{completed:true});await page.getByRole('checkbox',{name:'기기와 현장 운영 준비를 직접 확인했어요',exact:true}).check();assert.equal(await page.getByRole('button',{name:'체험학습 시작',exact:true}).isEnabled(),true);assert.equal(await page.locator('[data-testid=missing-roster-guidance]').count(),0);assert.equal(requests.length,0)})
+ await check('open round missing member guidance points to explicit roster inclusion',async()=>{await fresh('gather',{missing:true});await page.locator('[data-testid=missing-roster-guidance]').waitFor();assert.ok((await page.locator('[data-testid=missing-roster-guidance]').innerText()).includes('아래 명단 정정에서 직접 추가한 뒤 현장에서 확인하세요.'));assert.equal(requests.length,0)})
+ for(const disposition of ['absent','departed'])await check(`${disposition} reapproval offers include member path`,async()=>{await fresh('roster',{disposition});const select=page.locator('[data-testid=roster-member]');await select.waitFor();assert.equal(await select.locator('option[value="21"]').count(),1);await select.selectOption('21');await page.locator('[data-testid=roster-reason]').fill('합성 현장 재참가 확인');await page.locator('[data-testid=roster-verified]').check();await page.locator('[data-testid=roster-include]').click();await page.getByRole('status').filter({hasText:'요청은 보존됩니다'}).waitFor();assert.equal(JSON.parse(requests[0].body).action,'include_member');await retained();assert.equal(await page.locator('[data-testid=roster-retry]').count(),1)})
+ await check('already expected reapproval is not offered redundant include',async()=>{await fresh('roster');await page.locator('[data-testid=roster-member]').waitFor();assert.equal(await page.locator('[data-testid=roster-member] option[value="21"]').count(),0)})
+ await check('roster permission failure retains pending and same-body manual retry',async()=>{await fresh('roster');await page.locator('[data-testid=roster-target]').selectOption(target);await page.locator('[data-testid=roster-reason]').fill('합성 사유');await page.locator('[data-testid=roster-verified]').check();await page.locator('[data-testid=roster-save]').click();await page.getByRole('status').filter({hasText:'해당 계정으로 다시 로그인'}).waitFor();await retained();await page.locator('[data-testid=roster-retry]').click();await page.waitForFunction(()=>!document.querySelector('[data-testid=roster-retry]').disabled);assert.equal(requests.length,2);assert.equal(requests[1].body,requests[0].body);await retained()})
+ await check('enrollment teacher issuance permission failure retains pending',async()=>{await fresh('enrollment');await page.locator('[data-testid=join-username]').fill('synthetic-student');await page.locator('[data-testid=join-name]').fill('합성 학생');await page.getByRole('button',{name:'참가 QR 발급',exact:true}).click();await page.getByRole('alert').filter({hasText:'요청은 보존됩니다'}).waitFor();await retained();await page.getByRole('button',{name:'같은 요청 재확인',exact:true}).click();await page.waitForFunction(()=>!Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='같은 요청 재확인')?.disabled);assert.equal(requests.length,2);assert.equal(requests[1].body,requests[0].body);await retained();assert.equal(await page.locator('[data-testid=issued-token]').count(),0)})
+ report.success=true
+}catch(e){report.error=e.stack;console.error(e);process.exitCode=1}
+finally{report.finished_at=new Date().toISOString();await context?.close();await browser.close();await server.close();if(output)fs.writeFileSync(output,JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify({success:report.success,checks:report.checks.length,output}))}

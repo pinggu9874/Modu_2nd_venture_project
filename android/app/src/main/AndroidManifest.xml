@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+ * Copyright (c) Meta Platforms, Inc. and affiliates.
+ * All rights reserved.
+ *
+ * This source code is licensed under the license found in the
+ * LICENSE file in the root directory of this source tree.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.BLUETOOTH" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Sound-in-video recording -->
+
+    <!-- Foreground service + wake lock keep recording alive while backgrounded -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <queries><intent><action android:name="android.intent.action.TTS_SERVICE"/></intent></queries>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><uses-permission android:name="android.permission.VIBRATE"/><uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/><uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/><uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/><uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
+    <application
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="학생안전망 v073 연결복구시험"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.CameraAccess">
+        <service android:name="safety.delivery.SavedVideoTransfer" android:exported="false" android:foregroundServiceType="dataSync" />
+        <service android:name="safety.delivery.SavedVideoJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false" />
+
+        <!-- Meta Wearables Device Access Toolkit Setup -->
+        <!-- Without Developer Mode, these values need to be set with credentials from the app registered in Wearables Developer Center -->
+        <meta-data
+            android:name="com.meta.wearable.mwdat.APPLICATION_ID"
+            android:value="${mwdat_application_id}"
+            />
+        <meta-data
+            android:name="com.meta.wearable.mwdat.CLIENT_TOKEN"
+            android:value="${mwdat_client_token}"
+            />
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.CameraAccess">
+            
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="safetyregfix73" />
+            </intent-filter>
+        </activity>
+
+
+        <!-- Foreground service that keeps streaming/recording alive in the background -->
+        <service
+            android:name=".stream.StreamingService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
+    <activity android:name="safety.delivery.DeliveryActivity" android:exported="true"><intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter></activity><activity android:name="safety.delivery.StoredHistoryActivity" android:exported="false" /><activity android:name="safety.delivery.OperatorRecoveryActivity" android:exported="false" /><meta-data android:name="com.meta.wearable.mwdat.ANALYTICS_OPT_OUT" android:value="true" /><provider android:name="safety.delivery.TeacherBanner79" android:authorities="${applicationId}.teacherbanner79" android:exported="false"/><activity android:name="safety.delivery.OutputTest79Activity" android:exported="false"/><activity android:name="safety.delivery.TeacherCases79Activity" android:exported="false"/><activity android:name="safety.delivery.StudentJoinActivity" android:exported="true" android:label="학생안전망 학생"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity><activity android:name="safety.delivery.FieldActivity" android:exported="false"/><activity android:name="safety.delivery.StudentPortalActivity" android:exported="false"/><service android:name="safety.delivery.StudentShareService" android:exported="false" android:foregroundServiceType="location|microphone|dataSync"/><service android:name="safety.delivery.FieldService" android:exported="false" android:foregroundServiceType="location"/></application>
+</manifest>

@@ -1,0 +1,77 @@
+name: ${BASELINE_RUN_ID:?choose a local instance name}
+services:
+  db:
+    image: postgres:17-bookworm@sha256:858bb5e98eed02eb8cafbcdc007f9a65d1b613972028944a8ec2133ccaf80d27
+    environment:
+      POSTGRES_DB: safety74
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD}
+    volumes: [database:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+    mem_limit: 512m
+    logging: &logging
+      driver: json-file
+      options: {max-size: 5m, max-file: '3'}
+  api:
+    image: ${BASELINE_RUN_ID:?}-api:local
+    build: {context: ., dockerfile: backend/Dockerfile}
+    environment: &runtime
+      DEMO_EVENT_CONTACTS: '${DEMO_EVENT_CONTACTS:-}'
+      DJANGO_SETTINGS_MODULE: config.settings
+      POSTGRES_HOST: db
+      POSTGRES_DB: safety74
+      POSTGRES_USER: ${POSTGRES_RUNTIME_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_RUNTIME_PASSWORD}
+      POSTGRES_MANAGER_USER: ${POSTGRES_MANAGER_USER}
+      POSTGRES_RUNTIME_USER: ${POSTGRES_RUNTIME_USER}
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY}
+      DJANGO_ALLOWED_HOSTS: ${DEMO_HOST:?set test hostname},localhost,127.0.0.1,api
+    ports: ['127.0.0.1:19089:8000']
+    depends_on:
+      db: {condition: service_healthy}
+    mem_limit: 512m
+    restart: unless-stopped
+    logging: *logging
+  provision:
+    image: ${BASELINE_RUN_ID:?}-api:local
+    profiles: [administration]
+    environment:
+      <<: *runtime
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD}
+      POSTGRES_MANAGER_PASSWORD: ${POSTGRES_MANAGER_PASSWORD}
+      POSTGRES_RUNTIME_PASSWORD: ${POSTGRES_RUNTIME_PASSWORD}
+    command: [python, -m, db_access.bootstrap, --apply]
+    logging: *logging
+  migrate:
+    image: ${BASELINE_RUN_ID:?}-api:local
+    profiles: [administration]
+    environment:
+      <<: *runtime
+      POSTGRES_USER: ${POSTGRES_MANAGER_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_MANAGER_PASSWORD}
+    command: [sh, -c, 'python manage.py migrate --noinput && python manage.py apply_db_role_policy --apply']
+    logging: *logging
+  test:
+    image: ${BASELINE_RUN_ID:?}-api:local
+    profiles: [verification]
+    environment:
+      <<: *runtime
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD}
+    command: [python, manage.py, test, observations.test_media, --noinput, --verbosity, '2']
+    logging: *logging
+  web:
+    image: ${BASELINE_RUN_ID:?}-web:local
+    build: {context: ., dockerfile: web/Dockerfile}
+    depends_on: [api]
+    ports: ['127.0.0.1:19090:8080']
+    restart: unless-stopped
+volumes:
+  database:
+    name: ${BASELINE_RUN_ID:?choose a local instance name}-database

@@ -1,0 +1,13 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>합성 operations 검증</title></head><body><div id="app"></div><script type="module">
+import {createApp,reactive,h} from 'vue'
+import Operations from '/src/Operations.vue'
+import Recovery from '/src/OperationsRecovery.vue'
+import * as operations from '/src/operationsOutbox.js'
+import * as workflow from '/src/workflowOutbox.js'
+import '/src/style.css'
+window.ops=operations;window.old=workflow
+window.props=reactive({owner:17,csrf:'synthetic',online:true,active:true})
+const component=new URLSearchParams(location.search).get('component')
+if(component)window.app=createApp({render:()=>h(component==='recovery'?Recovery:Operations,{...window.props})}).mount('#app')
+window.ready=true
+</script></body></html>

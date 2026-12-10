@@ -1,0 +1,38 @@
+--- a/backend/observations/media_wire.py
++++ b/backend/observations/media_wire.py
+@@ -6,6 +6,8 @@
+ import uuid
+ 
+ MAX_PACKET = 524288
++FRAME_SIZES = {(720,1280), (1280,720), (504,896), (896,504), (360,640),
++               (640,360), (1920,1080), (1080,1920)}
+ 
+ def parse_packet(raw):
+     if not isinstance(raw, bytes) or not 31 <= len(raw) <= MAX_PACKET:
+@@ -19,7 +21,7 @@
+         if offset + 17 > len(raw): raise ValueError('frame_header')
+         pts, width, height, config, size = struct.unpack_from('>QHHBI', raw, offset)
+         offset += 17
+-        if pts > 2**63-1 or (width, height) not in ((720,1280),(1280,720),(504,896),(896,504),(360,640),(640,360)) or config not in (0,1) or not 1 <= size <= MAX_PACKET-48 or offset+size > len(raw):
++        if pts > 2**63-1 or (width, height) not in FRAME_SIZES or config not in (0,1) or not 1 <= size <= MAX_PACKET-48 or offset+size > len(raw):
+             raise ValueError('frame_bounds')
+         frames.append((pts,width,height,bool(config),raw[offset:offset+size]));offset += size
+     if offset != len(raw): raise ValueError('packet_trailing_bytes')
+--- a/backend/observations/test_media.py
++++ b/backend/observations/test_media.py
+@@ -96,6 +96,15 @@
+     def test_wire_roundtrip_and_invalid_dimensions(self):
+         self.assertEqual(parse_packet(self.raw),(self.stream,0,False,self.frames))
+         with self.assertRaises(ValueError): make_packet(self.stream,0,[(1,2203,2938,False,b'x')])
++    def test_full_hd_orientations_use_normal_receipt(self):
++        for dims in ((1920,1080),(1080,1920)):
++            stream=uuid.uuid4()
++            raw=make_packet(stream,0,[(100,*dims,False,b'fixture')])
++            created=self.send(raw).json()
++            replay=self.send(raw,code=200).json()
++            self.assertEqual((created['id'],created['sha256']),(replay['id'],hashlib.sha256(raw).hexdigest()))
++        for dims in ((1920,720),(1080,720),(1081,1920)):
++            with self.assertRaises(ValueError):make_packet(self.stream,0,[(0,*dims,False,b'fixture')])
+     def test_quota_preserves_existing(self):
+         self.send()
+         with self.settings(TOTAL_STORAGE_LIMIT_BYTES=len(self.raw)):

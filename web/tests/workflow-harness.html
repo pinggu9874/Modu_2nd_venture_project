@@ -1,0 +1,16 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><title>Isolated workflow verification</title><div id="app"></div>
+<script type="module">
+import {createApp,reactive,h} from 'vue'
+import RecoveryPanel from '../src/RecoveryPanel.vue'
+import Gatherings from '../src/Gatherings.vue'
+import RosterPanel from '../src/RosterPanel.vue'
+import Enrollment from '../src/Enrollment.vue'
+import * as outbox from '../src/workflowOutbox.js'
+window.ob=outbox
+window.blockedEvents=[];window.settledEvents=[]
+window.addEventListener('workflow-settled',e=>window.settledEvents.push(e.detail))
+window.appProps=reactive({owner:17,csrf:'synthetic-csrf',online:true,active:true})
+const component=({gather:Gatherings,roster:RosterPanel,enrollment:Enrollment})[new URLSearchParams(location.search).get('component')]||RecoveryPanel
+createApp({render:()=>component===RosterPanel&&!window.appProps.state?null:h(component,{...window.appProps,onBlocked:v=>window.blockedEvents.push(v)})}).mount('#app')
+window.ready=true
+</script></html>

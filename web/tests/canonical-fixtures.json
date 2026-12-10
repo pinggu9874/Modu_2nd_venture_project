@@ -1,0 +1,50 @@
+[
+  {
+    "name": "backend_shared",
+    "body": "{\"request_id\": \"12345678-1234-4234-8234-123456789abc\", \"action\": \"create\", \"expected_revision\": 0, \"place\": \"\\uac00\\ud83d\\ude00\\u007f\", \"instruction\": \"\\uc904\\n\\\"\\\\/\"}",
+    "canonical": "{\"action\":\"create\",\"expected_revision\":0,\"instruction\":\"\\uc904\\n\\\"\\\\/\",\"place\":\"\\uac00\\ud83d\\ude00\\u007f\",\"request_id\":\"12345678-1234-4234-8234-123456789abc\"}",
+    "sha256": "61eede0981c9d172fcf2b12a78c68c2a351951df48caad1ef69e03986f0d03a4"
+  },
+  {
+    "name": "controls",
+    "body": "{\"b\": \"\\u0000\\b\\t\\n\\f\\r\\u001f\", \"a\": \"\\\"\\\\/\"}",
+    "canonical": "{\"a\":\"\\\"\\\\/\",\"b\":\"\\u0000\\b\\t\\n\\f\\r\\u001f\"}",
+    "sha256": "f1dece4df9e1c3a3826fe33ba4f97f3da461ba88086c63eafae29da4e8b76e27"
+  },
+  {
+    "name": "del_and_latin",
+    "body": "{\"z\": \"\\u007f\\u0080\\u00ff\"}",
+    "canonical": "{\"z\":\"\\u007f\\u0080\\u00ff\"}",
+    "sha256": "cb1b5e724df24aebb9697cf4ec5dffaa98261f55cd6280a1062cb53d01f576a6"
+  },
+  {
+    "name": "non_bmp",
+    "body": "{\"text\": \"\\ud83d\\ude00\\ud55c\\uae00\\ud834\\udd1e\"}",
+    "canonical": "{\"text\":\"\\ud83d\\ude00\\ud55c\\uae00\\ud834\\udd1e\"}",
+    "sha256": "4cc4ddfeec4c10607ec4bc75de0b7c3ec38bb3413aef100804733d350b0122c1"
+  },
+  {
+    "name": "lone_surrogates",
+    "body": "{\"text\": \"\\ud800X\\udfff\"}",
+    "canonical": "{\"text\":\"\\ud800X\\udfff\"}",
+    "sha256": "cf9e2125b589defe7641b2b003732b063f5ba35143ace9db6205b2d62f611100"
+  },
+  {
+    "name": "nested",
+    "body": "{\"z\": [true, null, {\"b\": false, \"a\": 7}], \"a\": 0}",
+    "canonical": "{\"a\":0,\"z\":[true,null,{\"a\":7,\"b\":false}]}",
+    "sha256": "d840134f86feaba25747bfbc7ddefae6903730123c5a10e739a49816f9a53190"
+  },
+  {
+    "name": "codepoint_sorted_keys",
+    "body": "{\"\\ud83d\\ude00\": 1, \"\\ue000\": 2, \"9\": 3, \"10\": 4, \"a\": 5}",
+    "canonical": "{\"10\":4,\"9\":3,\"a\":5,\"\\ue000\":2,\"\\ud83d\\ude00\":1}",
+    "sha256": "b31d0a65f1ae555f876eb28e40a4762a17c99172ae1ce33bcbfe54118e2373d2"
+  },
+  {
+    "name": "safe_integer_bounds",
+    "body": "{\"minimum\": -9007199254740991, \"maximum\": 9007199254740991}",
+    "canonical": "{\"maximum\":9007199254740991,\"minimum\":-9007199254740991}",
+    "sha256": "fbfd7545b6e2e70fe97a1b1de6bb85a3cea527c9e49f787bb6392cd36964b62c"
+  }
+]

@@ -1,0 +1,42 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>행사 보고서</title><style>
+
+body{font:16px/1.55 system-ui,sans-serif;color:#17293a;max-width:60rem;margin:auto;padding:1rem}h2{border-bottom:2px solid #ccdce1;margin-top:2rem}table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:.45em;border-bottom:1px solid #ddd}article{break-inside:auto}h2,h3{break-after:avoid}tr,.steps li{break-inside:avoid}thead{display:table-header-group}td{overflow-wrap:anywhere}p.note{white-space:pre-wrap;overflow-wrap:anywhere;margin:.3rem 0}small,.stamp{color:#506273}.metric{background:#edf4f7;padding:.65rem}.steps li{margin:.65rem 0}table{table-layout:fixed}h1{font-size:1.7rem}a{color:#075989}@media print{nav{display:none}body{font-size:11pt}@page{margin:15mm}}</style>
+
+<main><h1>{{event}} · 행사 보고서</h1>
+
+{% if printable %}<nav>{% if print_mode %}인쇄 메뉴(Ctrl+P) → PDF로 저장을 선택하세요.{% else %}<a href="?print=1">합성 행사 PDF 내보내기</a>{% endif %}</nav>{% endif %}
+
+<h2>행사 개요</h2><p>생성 {{ created|date:"Y-m-d H:i:s" }} · 활동 시작 {{start|date:"Y-m-d H:i:s"|default:"기록 없음"}} · 종료 {{end|date:"Y-m-d H:i:s"}}<br>참가 이력 {{participants}}명 · 현재 유효한 학생 {{active}}명</p>
+
+<p class="stamp">기준 시각 {{report_generated|date:"Y-m-d H:i:s"}} · 모든 시각은 한국 시간(KST), 초 단위 표시입니다. 조회 시점 기록입니다. 행사 종료 뒤 접수된 응답·조치는 다시 조회하면 추가될 수 있습니다.</p>
+
+<h2>집합 호출 · 회차별 통계</h2>
+
+<p>응답률은 해당 회차의 대상·지각 학생 중 응답한 비율입니다. 결석·귀가·명단 해제는 분모에서 제외하되 아래 이력에 남깁니다. 교사의 직접 확인은 학생 응답으로 계산하지 않습니다.</p>
+
+{% for r in round_details %}<section><h3>{{r.number}}회차 · {{r.status}}</h3>
+
+<p>호출 {{r.created_at|date:"Y-m-d H:i:s"}} · 종료 {{r.closed_at|date:"Y-m-d H:i:s"|default:"미종료"}}<br>장소 {{r.place}} · 안내 {{r.instruction}}</p>
+
+<p class="metric">응답 {{r.responded}} / 대상 {{r.eligible}}명 · 응답률 {% if r.response_rate == None %}해당 없음{% else %}{{r.response_rate}}%{% endif %} · 미응답 {{r.missing}}명 (회차 전체 {{r.total}}명)</p>
+
+<table><thead><tr><th>당시 이름</th><th>명단 상태</th><th>학생 응답 시각</th><th>교사 직접 확인</th></tr></thead><tbody>{% for t in r.targets %}<tr><td>{{t.name}}</td><td>{{t.disposition}}</td><td>{% if t.missing %}<strong>미응답</strong>{% else %}{{t.acknowledged|date:"Y-m-d H:i:s"|default:"응답 기록 없음"}}{% endif %}</td><td>{{t.confirmed|date:"Y-m-d H:i:s"|default:"직접 확인 없음"}} {{t.confirmed_by}}</td></tr>{% empty %}<tr><td colspan="4">대상 없음</td></tr>{% endfor %}</tbody></table></section>{% empty %}<p>호출 기록 없음</p>{% endfor %}
+
+<h2>학생 SOS · 교사 호출 · 조치 이력</h2><p>전체 {{case_count}}건 · 미종결 {{unresolved_count}}건. 화면 표시·학생 응답은 교사의 인지나 직접 확인을 대신하지 않습니다.</p>
+
+{% for c in case_details %}<article><h3>사건 {{c.sequence}} · {{c.origin}} · {{c.name}} · {{c.state}}</h3>
+
+<p>접수 {{c.received_at|date:"Y-m-d H:i:s"}}<br>요청 내용 {{c.message|default:"내용 없음"}}</p>
+
+{% if c.removed %}<p class="metric">명단 해제됨 · {{c.removed_at|date:"Y-m-d H:i:s"|default:"해제 시각 미확인"}}</p>{% endif %}
+
+<p>교사 인지 {{c.teacher_ack_at|date:"Y-m-d H:i:s"|default:"미인지"}} · 직접 확인 {{c.physical_at|date:"Y-m-d H:i:s"|default:"미확인"}}<br>사건 종료 {{c.resolved_at|date:"Y-m-d H:i:s"|default:"미종결"}}</p>
+
+<ol class="steps">{% for a in c.steps %}<li><strong>{{a.label}}</strong> · {{a.at|date:"Y-m-d H:i:s"}} · {{a.actor}}{% if a.response %}<br>학생 응답: {{a.response}}{% endif %}{% if a.note %}<p class="note">{{a.note}}</p>{% endif %}{% if a.after_end %}<small>행사 종료 뒤 기록</small>{% endif %}{% if a.after_resolution %}<small> · 사건 종결 뒤 기록</small>{% endif %}</li>{% empty %}<li>세부 조치 기록 없음</li>{% endfor %}</ol></article>{% empty %}<p>SOS·교사 호출 없음</p>{% endfor %}
+
+<h2>명단 변경과 SOS 감사 기록</h2>{% for name,kind,t in roster %}<p>{{name}} · {{kind}} · {{t|date:"Y-m-d H:i:s"}}</p>{% endfor %}{% for kind,t in audits %}<p>{{kind}} · {{t|date:"Y-m-d H:i:s"}}</p>{% empty %}SOS 감사 기록 없음{% endfor %}
+
+<h2>위치 신호</h2><p>온라인 위치 측정 {{location.samples}}건 중 시각·정확도 불확실 {{location.uncertain}}건, 당시 행사 경계 밖 후보 {{location.outside}}건. 한 사람이 여러 번 측정될 수 있습니다.</p>
+
+<h2>수집 자료와 대기열</h2><p>교사 기기 {% for k,v in channels.items %}{{k}} {{v}}건 · {% endfor %}<br>학생 자료 {% for k,v in students.items %}{{k}} {{v}}건 · {% empty %}없음{% endfor %}<br>별도 오프라인 접수 {{offline}}건</p>{% if queue %}<p>단말 판독 시점 {{queue.at|date:"Y-m-d H:i:s"}} · 영수증 {{queue.items}}건 대조 · 미처리 {{queue.pending}}건</p>{% else %}<p>단말 대기열 0 여부는 미확인입니다. 행사 종료 시 단말별 최종 영수증 대조 결과가 필요합니다.</p>{% endif %}<section><h2>마지막 단말 상태</h2>{% for s in device_status %}<p>{{ s.label }} · {{ s.observed_at }} · 폰 온도 {% if s.phone_temperature_c != None %}{{ s.phone_temperature_c }} °C{% else %}미확인{% endif %} · 안경 잔량 {% if s.glasses_battery_percent %}{{ s.glasses_battery_percent }}%{% else %}미확인{% endif %}{% if s.phone.video_received %} · 수신 {{ s.phone.video_received.width }}×{{ s.phone.video_received.height }} · {{ s.phone.video_received.bitrate_bps }} bps{% endif %}</p>{% empty %}<p>측정 기록 없음</p>{% endfor %}</section></main></html>
+
